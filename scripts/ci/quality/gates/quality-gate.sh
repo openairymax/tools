@@ -36,19 +36,47 @@ GATE_FAIL=0
 GATE_WARN=0
 GATE_SKIP=0
 
+# 分段耗时（0.1.21 流水线可测化）：门禁调优的输入是**耗时分布**，不是整条
+# job 的总时长——总时长掩盖单个门禁的退化（本批实测：整步 7 分钟 vs 40 分钟
+# 之间差的是后半段门禁，日志里没有任何分段数据可查）。GATE_T0 在 section()
+# 里重置，check_gate() 打印「距本段起点」秒数，末尾汇总最慢十段。
+GATE_T0=$SECONDS
+CUR_SECTION=""
+GATE_COST=()
+
 log_info()  { echo -e "${COLOR_CYAN}[INFO]${COLOR_RESET}  $*"; }
 log_ok()    { echo -e "${COLOR_GREEN}[OK]${COLOR_RESET}    $*"; }
 log_err()   { echo -e "${COLOR_RED}[ERR]${COLOR_RESET}   $*"; }
 log_warn()  { echo -e "${COLOR_YELLOW}[WARN]${COLOR_RESET}  $*"; }
-section()   { echo -e "\n${COLOR_CYAN}═══ $1 ═══${COLOR_RESET}"; }
+section()   {
+    if [ -n "$CUR_SECTION" ]; then
+        GATE_COST+=("$((SECONDS - GATE_T0)) ${CUR_SECTION}")
+    fi
+    CUR_SECTION="$1"
+    GATE_T0=$SECONDS
+    echo -e "\n${COLOR_CYAN}═══ $1 ═══${COLOR_RESET}"
+}
+
+# 最慢十段汇总。用 awk 截断而非 head：head 提前关闭管道会让 sort 吃 SIGPIPE，
+# 在 set -o pipefail 下整条管道非零，set -e 会在汇总处直接终止脚本。
+gate_cost_report() {
+    if [ -n "$CUR_SECTION" ]; then
+        GATE_COST+=("$((SECONDS - GATE_T0)) ${CUR_SECTION}")
+        CUR_SECTION=""
+    fi
+    [ "${#GATE_COST[@]}" -gt 0 ] || return 0
+    section "Gate cost (slowest 10)"
+    printf '%s\n' "${GATE_COST[@]}" | sort -rn | awk 'NR<=10 { printf "  %6ss  %s\n", $1, substr($0, index($0,$2)) }'
+}
 
 check_gate() {
     local name="$1"
     local result="$2"
+    local el=$((SECONDS - GATE_T0))
     case "$result" in
-        0) GATE_PASS=$((GATE_PASS+1)); log_ok "GATE: $name - PASSED" ;;
-        2) GATE_WARN=$((GATE_WARN+1)); log_warn "GATE: $name - WARNING" ;;
-        *) GATE_FAIL=$((GATE_FAIL+1)); log_err "GATE: $name - FAILED" ;;
+        0) GATE_PASS=$((GATE_PASS+1)); log_ok "GATE: $name - PASSED (${el}s)" ;;
+        2) GATE_WARN=$((GATE_WARN+1)); log_warn "GATE: $name - WARNING (${el}s)" ;;
+        *) GATE_FAIL=$((GATE_FAIL+1)); log_err "GATE: $name - FAILED (${el}s)" ;;
     esac
 }
 
@@ -2156,6 +2184,7 @@ main() {
 
     # 输出结果（skip 先入账，再统一裁决）
     count_skips
+    gate_cost_report
     section "Quality Gate Results"
     echo ""
     if gate_verdict "$strict_mode"; then
