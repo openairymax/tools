@@ -89,8 +89,6 @@ agent_ckpt_count
 agent_ckpt_drain
 agent_close_fds_from
 agent_env_without
-agent_file_resolve
-agent_file_within_root
 agent_invoke_timeout_s
 agent_kill_and_reap
 agent_ledger_add
@@ -102,12 +100,10 @@ agent_perf_accumulate
 agent_perf_now_us
 agent_read_line_timeout
 agent_read_line_timeout_ex
-agent_record_event
 agent_role_admissible
 agent_run_cancel_all
 agent_run_cancel_by_session
 agent_run_emit_event
-agent_run_execute
 agent_run_gen_run_id
 agent_run_gen_session_id
 agent_run_is_cancelled
@@ -147,7 +143,6 @@ agent_stream_init
 agent_stream_on_chunk
 agent_stream_take
 agent_task_gen_id
-agent_think_process
 agent_trace_start
 agent_trace_update
 agent_unit_destroy
@@ -2600,12 +2595,8 @@ rs_utf8_safe_terminate
 rs_vector_usable
 rtc_cancel_thread
 rtr_state_capture
-run_criteria_prepare
 run_feed_prev_rs
 run_frame_dispatch
-run_plan_announce
-run_plan_messages
-run_plan_unavailable
 run_task_state_data
 run_timeout_case
 rv_contract_json

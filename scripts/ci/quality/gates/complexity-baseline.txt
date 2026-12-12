@@ -26,7 +26,7 @@ agent-workload/agentrt/commons/utils/security/log_sanitizer.c::find_pattern
 agent-workload/agentrt/commons/utils/token/counter.c::airy_token_counter_truncate
 agent-workload/agentrt/daemons/agent_d/src/monitor/agent_trace.c::agent_trace_start
 agent-workload/agentrt/daemons/agent_d/src/run/agent_run_engine.c::agent_run_emit_event
-agent-workload/agentrt/daemons/agent_d/src/run/agent_run_exec.c::agent_file_within_root
+agent-workload/agentrt/daemons/agent_d/src/run/agent_run_exec.c::agent_path_in
 agent-workload/agentrt/daemons/agent_d/src/run/agent_run_exec.c::run_fill_meta
 agent-workload/agentrt/daemons/agent_d/src/run/agent_run_exec.c::run_review
 agent-workload/agentrt/daemons/agent_d/src/run/agent_run_loop.c::run_appr_probe
