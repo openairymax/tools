@@ -21,6 +21,10 @@
 #   [T10] CLI 十二机制 golden：cli-golden-twelve.sh 逐组执行 12 组离线 fixture
 #        （0.1.20 方案 §4.1-A2）；二进制经 AIRY_CLI_BIN 提供（树外构建），
 #        缺失计入环境告警（exit 2），fixture 缺失或断言失败即 FAIL。
+#   [T11] TUI 协议面棘轮：B-1 要求 TUI 不持有协议客户端，现行实现仍在 app 层
+#        持有 `GatewayClient`（X1-29a 未完成）。该退役工程的可度量面 = TUI 内
+#        协议方法名集合 + `"jsonrpc"` 信封字面量数。判据只降不升：新增方法名
+#        或信封字面量增长即 FAIL；缩减后提示 --update-baseline 收敛台账。
 #
 # 语义：授权延期是"有据可查的已登记状态"，不是缺陷（不计 WARN）；未经登记
 #   的缺口与过期延期均 FAIL——杜绝静默绿与永久红。
@@ -36,6 +40,7 @@ TUI_DIR="${AW_ROOT}/sdk/tui"
 CLI_DIR="${AW_ROOT}/agentrt/tools/airy_cli"
 VERSION_FILE="${AW_ROOT}/agentrt/VERSION"
 BASELINE="${SCRIPT_DIR}/g30-tui-filelen-baseline.txt"
+RPC_BASELINE="${SCRIPT_DIR}/g30-tui-rpc-surface.txt"
 HARNESS="${SCRIPT_DIR}/cli-golden-twelve.sh"
 
 # 阈值唯一权威源：thresholds.conf（缺失即环境错误，fail-closed）
@@ -312,6 +317,7 @@ check_file_length() {
             fi
         } > "$BASELINE"
         log_info "baseline updated: $(grep -cvE '^[[:space:]]*(#|$)' "$BASELINE") entries (g30-tui-filelen-baseline.txt)"
+        write_rpc_baseline
         exit 0
     fi
     if [ ! -f "$BASELINE" ]; then
@@ -360,6 +366,93 @@ check_cli_golden() {
     fi
 }
 
+# [T11] TUI 协议面：方法名（含动态拼接模板）与 `"jsonrpc"` 信封字面量计数。
+# 输出首行 `jsonrpc <N>`，其余每行一个方法名，供检查与基线生成共用同一提取器
+# ——两处各写一份正则时，判据与台账会以不同速度漂移。
+rpc_surface() {
+    python3 - "$TUI_DIR/src" <<'PY'
+import pathlib
+import re
+import sys
+
+root = pathlib.Path(sys.argv[1])
+literal = [re.compile(r'rpc_call\(\s*"([A-Za-z0-9_.\-]+)"'),
+           re.compile(r'cmd_ops_call\(\s*"([A-Za-z0-9_.\-]+)"'),
+           re.compile(r'"method"\s*:\s*"([A-Za-z0-9_.\-]+)"'),
+           re.compile(r'send_query\(\s*"([A-Za-z0-9_.\-]+)"')]
+dynamic = re.compile(r'rpc_call\(\s*&?format!\(\s*"([^"]*)"')
+tokens = set()
+envelopes = 0
+for path in sorted(root.rglob('*.rs')):
+    text = path.read_text(encoding='utf-8', errors='ignore')
+    envelopes += text.count('"jsonrpc"')
+    for pat in literal:
+        tokens.update(m.group(1) for m in pat.finditer(text))
+    tokens.update('DYNAMIC:' + m.group(1) for m in dynamic.finditer(text))
+print(f'jsonrpc {envelopes}')
+for token in sorted(tokens):
+    print(token)
+PY
+}
+
+write_rpc_baseline() {
+    {
+        echo "# 0.1.21 G30 T11 TUI 协议面基线（X1-29a 退役进度台账；只降不升）"
+        echo "# 首行 jsonrpc <N> = sdk/tui/src 内 \"jsonrpc\" 信封字面量出现次数；"
+        echo "# 其余每行 = rpc_call/cmd_ops_call/\"method\"/send_query 中的协议方法名，"
+        echo "# DYNAMIC:<模板> 为 format! 拼接形态（health_check 类）。"
+        echo "# 新增条目即 FAIL——X1-29a（GatewayClient 退役删除）完成前不得扩大协议面；"
+        echo "# 缩减后运行 --update-baseline 收敛本台账。"
+        rpc_surface
+    } > "$RPC_BASELINE"
+    log_info "baseline updated: $(grep -cvE '^[[:space:]]*(#|$)' "$RPC_BASELINE") entries (g30-tui-rpc-surface.txt)"
+}
+
+surface_tokens() {
+    grep -vE '^jsonrpc ' | LC_ALL=C sort
+}
+
+baseline_tokens() {
+    grep -vE '^[[:space:]]*(#|$)|^jsonrpc ' "$RPC_BASELINE" | LC_ALL=C sort
+}
+
+check_rpc_surface() {
+    section "T11 TUI protocol surface ratchet (X1-29a)"
+    if ! command -v python3 >/dev/null 2>&1; then
+        log_warn "python3 not found: TUI protocol surface skipped"
+        ENV_ERR=$((ENV_ERR + 1))
+        return 0
+    fi
+    if [ ! -f "$RPC_BASELINE" ]; then
+        fail "baseline not found: ${RPC_BASELINE} (run --update-baseline to seed)"
+        return 0
+    fi
+    local cur cur_env base_env new_list gone added gone_n
+    cur="$(rpc_surface)"
+    cur_env="$(printf '%s\n' "$cur" | awk '$1=="jsonrpc"{print $2}')"
+    base_env="$(awk '$1=="jsonrpc"{print $2}' "$RPC_BASELINE")"
+    if [ "${cur_env:-0}" -gt "${base_env:-0}" ]; then
+        fail "\"jsonrpc\" envelope literals ${cur_env} > baseline ${base_env} (X1-29a 退役前不得新增传输欠账)"
+    else
+        log_ok "\"jsonrpc\" envelope literals = ${cur_env} (baseline ${base_env})"
+    fi
+    new_list="$(LC_ALL=C comm -23 <(printf '%s\n' "$cur" | surface_tokens) <(baseline_tokens))"
+    gone="$(LC_ALL=C comm -13 <(printf '%s\n' "$cur" | surface_tokens) <(baseline_tokens))"
+    added=0
+    if [ -n "$new_list" ]; then
+        added=$(printf '%s\n' "$new_list" | grep -c . || true)
+        fail "new TUI protocol methods = ${added} (未登记即扩大协议面):"
+        printf '%s\n' "$new_list" | sed 's/^/    /'
+    fi
+    if [ "$added" -eq 0 ]; then
+        log_ok "no new protocol methods (baseline $(baseline_tokens | grep -c . || true))"
+    fi
+    if [ -n "$gone" ]; then
+        gone_n=$(printf '%s\n' "$gone" | grep -c . || true)
+        log_warn "台账较基线已缩减 ${gone_n} 项（退役批次后请运行 --update-baseline 收敛）"
+    fi
+}
+
 need_tree "$TUI_DIR"
 need_tree "$CLI_DIR"
 if [ ! -f "$VERSION_FILE" ]; then
@@ -379,6 +472,7 @@ check_cmd_surface
 check_single_owner
 check_file_length
 check_cli_golden
+check_rpc_surface
 
 section "0.1.19 G30 experience gate"
 if [ "$FAILS" -gt 0 ]; then
