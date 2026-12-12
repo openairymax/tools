@@ -1,2 +1,2 @@
-exit:1
-has:^airy_cli @VERSION@$
+exit:0
+has:^airy_cli v@VERSION@ release=

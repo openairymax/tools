@@ -3,11 +3,14 @@
 #
 # 对 airy_cli 以离线确定性环境逐组执行十二组 fixture，断言 CLI 分发面的
 # 结构化摘要（exit code + stdout ERE），不逐字节比对。十二机制与命令映射：
-#   version-selfcheck  --version                    构建期 VERSION SSoT 注入
+#   version-selfcheck  --version                    运行期构建身份（v<ver> release=…）
 #   health-probe       -p /daemons                  13 ns + 网关离线面
 #   plan-emit          -p /rpc sched.dag_submit     计划产出路由
 #   adjudicate         -p /perm                     权限裁决路由
-#   partial-failure    -p /tasks                    同命令双 RPC 序列
+#   partial-failure    -p /tasks                    单 RPC 失败信封逐条可判
+#     （0.1.21 变更：2db09f56e 把 /tasks 改为纯状态查询，删除写入型第二 RPC，
+#      「同命令双 RPC 序列」前提随之撤销；本组改为断言离线失败信封仍可逐条
+#      判定，机制不空转。）
 #   rollback           -p /rpc sched.checkpoint_save 状态回滚路由
 #   metering           -p /stats llm                计费面路由
 #   cache-hit          -p /rpc mem.cache_stats      缓存面路由
