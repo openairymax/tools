@@ -1069,6 +1069,16 @@ gate_g30_experience() {
         return 1
     fi
 
+    # T10（CLI 十二机制 golden）要二进制：Gate 1 在本门之前已把它构建到树外
+    # $QUALITY_GATE_BUILD_DIR/tools/airy_cli/airy_cli（Gate 44/46 亦读同一路径）。
+    # 此前从未导出 AIRY_CLI_BIN，T10 在 CI 里恒为「环境告警」而从不执行——
+    # 判据写在脚本里、永远不跑（run 48991722854 的 ExperienceG30 WARNING 实证）。
+    # 只在二进制真实存在时导出：缺二进制仍按环境告警入账，不伪装成通过。
+    if [ -z "${AIRY_CLI_BIN:-}" ] && [ -x "${QUALITY_GATE_BUILD_DIR}/tools/airy_cli/airy_cli" ]; then
+        export AIRY_CLI_BIN="${QUALITY_GATE_BUILD_DIR}/tools/airy_cli/airy_cli"
+        log_info "T10 CLI golden binary: ${AIRY_CLI_BIN}"
+    fi
+
     log_info "Running G30 experience gate..."
     local g30_out g30_rc=0
     g30_out=$(bash "$g30_script" 2>&1) || g30_rc=$?
