@@ -2,7 +2,6 @@
 # section load: <daemon-relative header path> <src-face fan-in>
 # section fan : <whitelist target> <distinct project libs, self-held excluded>
 load tool_d/src/builtin/builtin_limits_internal.h	8
-load agent_d/src/run/agent_run_internal.h	6
 load supervisor_d/src/supervisor_d_internal.h	6
 load tool_d/include/tool_service.h	6
 fan a2a_d	3
@@ -48,3 +47,7 @@ fan tool_d	6
 #     （daemons ba223ebd），该项退出基线；
 #   agent_run_internal.h 7 → 6：run 窄头拆分后 TU 归并的实测收缩；
 #   builtin_exec_internal.h 6 → 5：执行核消费方收敛后回到上限内，退出基线。
+# 2026-12-13 r54 下压：agent_run_internal.h 6 → 5 并退出基线——
+#   台账/计量契约移入 agent_run_ledger.h（daemons a86ef4376a64），
+#   agent_run_ledger.c 不再消费引擎装配面；剩余 3 项超限头继续按
+#   同一路径逐头窄化，清零后 FanOut 由 2 自然转 0。
