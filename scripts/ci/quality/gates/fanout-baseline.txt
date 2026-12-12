@@ -48,6 +48,9 @@ fan tool_d	6
 #   agent_run_internal.h 7 → 6：run 窄头拆分后 TU 归并的实测收缩；
 #   builtin_exec_internal.h 6 → 5：执行核消费方收敛后回到上限内，退出基线。
 # 2026-12-13 r54 下压：agent_run_internal.h 6 → 5 并退出基线——
-#   台账/计量契约移入 agent_run_ledger.h（daemons a86ef4376a64），
-#   agent_run_ledger.c 不再消费引擎装配面；剩余 3 项超限头继续按
-#   同一路径逐头窄化，清零后 FanOut 由 2 自然转 0。
+#   run_mem_recall 的声明移入它所属的循环域窄头 agent_run_loop.h
+#   （daemons ca672512），agent_run_mem.c 不再消费引擎装配面。
+#   同批曾以新建 agent_run_ledger.h 达到同一扇入，但新头使被豁免的
+#   agent_d 净增 35 行原始行 / 15 行有效行，V16.1（12367）与 Gate 18
+#   （facade 86685）双双判红——要抬预算才算落地的拆分不是窄化，已撤回。
+#   剩余 3 项超限头继续按同一路径逐头窄化，清零后 FanOut 由 2 自然转 0。
