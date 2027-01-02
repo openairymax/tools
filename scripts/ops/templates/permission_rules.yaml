@@ -1,6 +1,10 @@
 # =============================================================================
 # AgentRT 工具级权限规则（Tool-level permission rules）
-# 版本: v1.5.2
+# 版本: v1.5.3
+#
+# v1.5.3：命令执行能力门主体由固定 system 改为凭据推导主体 gateway（B5-06）。
+# cupolas_d 管理面 RPC 现在要求 gateway 签发的 cap:cupolas.admin 能力凭据，
+# 主体取自已验凭据（gateway），未持有效凭据的调用在 RPC 层即被拒绝。
 #
 # v1.5.2：external 收回写/执行类工具默认授权（2026-12-07，P0-6）。
 # v1.3.0 曾为修复 /mcp tools/call 全量 fail-closed 而给 external 授权
@@ -498,11 +502,12 @@ rules:
 
   # ─── 命令执行能力门（cupolas_execute_command）────────────────────
   # cupolas_execute_command 在守卫链之前强制校验
-  # (system, command_execution, workbench)；未显式 allow 即 fail-closed。
-  # 该入口是守护自身的受控执行面（另受守卫/沙箱约束），默认放行 system
-  # 主体；外部 agent 不在此条授权范围内。以 action/resource 三元组表达，
-  # 与工具级 ACL 行互不干扰（ACL 装载器跳过无 tool 键的行）。
-  - agent: "system"
+  # (gateway, command_execution, workbench)；未显式 allow 即 fail-closed。
+  # 主体 gateway 由 RPC 层已验凭据（cap:cupolas.admin）推导（B5-06），
+  # 未持有效凭据的调用在进入策略层之前即被拒绝；外部 agent 不在此授权范围。
+  # 该入口是守护自身的受控执行面（另受守卫/沙箱约束）。以 action/resource
+  # 三元组表达，与工具级 ACL 行互不干扰（ACL 装载器跳过无 tool 键的行）。
+  - agent: "gateway"
     action: "command_execution"
     resource: "workbench"
     effect: "allow"
